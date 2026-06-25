@@ -12,6 +12,7 @@
 # Options:
 #   debug|release       Build type (default: debug)
 #   --abi=<abis>        Android only: target ABIs (default: arm64-v8a)
+#   --simulator         iOS only: build for iOS Simulator
 #   --jobs=<N>          Parallel build jobs (default: 8)
 #   --clean             Clean build artifacts before building
 #   --help, -h          Show this help message
@@ -55,6 +56,7 @@ show_help() {
     echo "  debug|release       Build type (default: debug)"
     echo "  --abi=<abis>        Android only: comma-separated ABIs"
     echo "                      (arm64-v8a, armeabi-v7a, x86_64, x86)"
+    echo "  --simulator         iOS only: build for iOS Simulator"
     echo "  --jobs=<N>          Parallel build jobs (default: 8)"
     echo "  --clean             Clean build artifacts before building"
     echo "  --help, -h          Show this help message"
@@ -94,6 +96,9 @@ for arg in "$@"; do
             BUILD_TYPE="$(echo "$arg" | tr '[:upper:]' '[:lower:]')"
             ;;
         --abi=*)
+            EXTRA_ARGS+=("$arg")
+            ;;
+        --simulator)
             EXTRA_ARGS+=("$arg")
             ;;
         *)
@@ -159,6 +164,7 @@ if [[ "$CLEAN" == true ]]; then
             ;;
         ios)
             rm -rf "$SCRIPT_DIR/out/ios/$BUILD_TYPE"
+            rm -rf "$SCRIPT_DIR/out/ios-simulator/$BUILD_TYPE"
             rm -rf "$SCRIPT_DIR/apps/flutter_app/build/ios"
             echo -e "${GREEN}[INFO]${NC} iOS build artifacts cleaned."
             ;;

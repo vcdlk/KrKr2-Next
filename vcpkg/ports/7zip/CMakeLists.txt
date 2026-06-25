@@ -335,6 +335,13 @@ if(VCPKG_TARGET_IS_WINDOWS)
     endif()
 else()
     target_sources(7zip PRIVATE C/AesOpt.c)
+    # vaeseq_u8 / vaesmcq_u8 require the +crypto extension at compile-time.
+    # 7zip's runtime CPU feature detection ensures this hw path is only
+    # invoked on devices that actually support AES extension.
+    if(VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+        set_source_files_properties(C/AesOpt.c PROPERTIES
+            COMPILE_OPTIONS "-march=armv8-a+crypto")
+    endif()
 endif()
 
 # LzFindOpt
@@ -377,6 +384,14 @@ if(VCPKG_TARGET_IS_WINDOWS)
     endif()
 else()
     target_sources(7zip PRIVATE C/Sha1Opt.c)
+    # On AArch64 the hardware SHA1 intrinsics (vsha1*) require the +crypto
+    # ARM extension to be enabled at the compiler level. NDK's default
+    # aarch64-linux-android target does not enable crypto, so we add it for
+    # this single source file. (NEON's +crypto pulls in sha1, sha2, aes.)
+    if(VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+        set_source_files_properties(C/Sha1Opt.c PROPERTIES
+            COMPILE_OPTIONS "-march=armv8-a+crypto")
+    endif()
 endif()
 
 # Sha256Opt
@@ -389,6 +404,12 @@ if(VCPKG_TARGET_IS_WINDOWS)
     endif()
 else()
     target_sources(7zip PRIVATE C/Sha256Opt.c)
+    # Same rationale as Sha1Opt above — vsha256*q_u32 intrinsics require
+    # the +crypto extension which is not in NDK's default aarch64 target.
+    if(VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+        set_source_files_properties(C/Sha256Opt.c PROPERTIES
+            COMPILE_OPTIONS "-march=armv8-a+crypto")
+    endif()
 endif()
 
 # XzCrc64Opt
@@ -401,6 +422,17 @@ if(VCPKG_TARGET_IS_WINDOWS)
     endif()
 else()
     target_sources(7zip PRIVATE C/XzCrc64Opt.c)
+endif()
+
+# Sha512Opt is included unconditionally in the source list above. On AArch64,
+# its hardware path uses vsha512* intrinsics from the ARMv8.2-A SHA3
+# extension (which despite the name covers SHA-512). Enable the
+# corresponding compile flag for that single source file. 7zip's runtime
+# CPU feature detection prevents the hw path from running on devices that
+# don't actually support the extension.
+if(NOT VCPKG_TARGET_IS_WINDOWS AND VCPKG_TARGET_ARCHITECTURE STREQUAL "arm64")
+    set_source_files_properties(C/Sha512Opt.c PROPERTIES
+        COMPILE_OPTIONS "-march=armv8.2-a+crypto+sha3")
 endif()
 
 target_compile_definitions(7zip

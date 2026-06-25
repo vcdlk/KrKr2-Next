@@ -8,7 +8,10 @@ plugins {
 android {
     namespace = "org.github.krkr2.flutter_app"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = flutter.ndkVersion
+    // Pinned to the same NDK version that vcpkg's binary cache was built
+    // with, to avoid invalidating the entire arm64-android dependency cache
+    // every time Flutter bumps its default NDK version.
+    ndkVersion = "26.3.11579264"
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

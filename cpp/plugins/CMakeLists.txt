@@ -28,7 +28,6 @@ target_sources(${PROJECT_NAME} PUBLIC
     layerExRaster.cpp
     layerExAreaAverage.cpp
     layerExLongExposure.cpp
-    krkrlive2d.cpp
     krkrgles.cpp
     drawDeviceD2DCompat.cpp
     wfBasicEffectCompat.cpp
@@ -114,14 +113,19 @@ elseif(APPLE)
     endif()
 endif()
 
-target_link_libraries(CubismFramework PUBLIC ${CUBISM_CORE_LIB})
+if(CUBISM_CORE_LIB AND EXISTS "${CUBISM_CORE_LIB}")
+    target_link_libraries(CubismFramework PUBLIC ${CUBISM_CORE_LIB})
 
-target_include_directories(${PROJECT_NAME} PUBLIC
-    ${CUBISM_FW_DIR}
-    ${CUBISM_CORE_DIR}/include
-)
-target_compile_definitions(${PROJECT_NAME} PUBLIC CSM_TARGET_ANGLE_ES2)
-target_link_libraries(${PROJECT_NAME} PUBLIC CubismFramework)
+    target_sources(${PROJECT_NAME} PUBLIC krkrlive2d.cpp)
+    target_include_directories(${PROJECT_NAME} PUBLIC
+        ${CUBISM_FW_DIR}
+        ${CUBISM_CORE_DIR}/include
+    )
+    target_compile_definitions(${PROJECT_NAME} PUBLIC CSM_TARGET_ANGLE_ES2 KRKR2_ENABLE_LIVE2D)
+    target_link_libraries(${PROJECT_NAME} PUBLIC CubismFramework)
+else()
+    message(WARNING "Live2D Cubism Core library not found for this platform; krkrlive2d plugin will be disabled.")
+endif()
 
 target_include_directories(${PROJECT_NAME} PUBLIC ${KRKR2PLUGIN_PATH} ${KRKR2PLUGIN_PATH}/simplebinder})
 target_link_libraries(${PROJECT_NAME} PUBLIC krkr2core)

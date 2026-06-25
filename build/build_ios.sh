@@ -3,7 +3,7 @@
 # build_ios.sh — One-step build script for krkr2 iOS (Flutter)
 #
 # Usage:
-#   ./build_ios.sh [debug|release]
+#   ./build_ios.sh [debug|release] [--simulator]
 #
 # Output: Flutter iOS .app (unsigned, for development/archive)
 #
@@ -23,6 +23,19 @@ PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
 BUILD_TYPE="${1:-debug}"
 BUILD_TYPE_LOWER="$(echo "$BUILD_TYPE" | tr '[:upper:]' '[:lower:]')"
+SDK_TARGET="device"
+
+for arg in "${@:2}"; do
+    case "$arg" in
+        --simulator)
+            SDK_TARGET="simulator"
+            ;;
+        *)
+            echo "Error: Unknown iOS build option '$arg'."
+            exit 1
+            ;;
+    esac
+done
 
 if [[ "$BUILD_TYPE_LOWER" != "debug" && "$BUILD_TYPE_LOWER" != "release" ]]; then
     echo "Error: Invalid build type '$BUILD_TYPE'. Use 'debug' or 'release'."
@@ -32,9 +45,17 @@ fi
 # Capitalize for CMake preset names
 BUILD_TYPE_CAP="$(echo "${BUILD_TYPE_LOWER:0:1}" | tr '[:lower:]' '[:upper:]')${BUILD_TYPE_LOWER:1}"
 
-CMAKE_CONFIG_PRESET="iOS ${BUILD_TYPE_CAP} Config"
-CMAKE_BUILD_PRESET="iOS ${BUILD_TYPE_CAP} Build"
-CMAKE_BUILD_DIR="$PROJECT_ROOT/out/ios/$BUILD_TYPE_LOWER"
+if [[ "$SDK_TARGET" == "simulator" ]]; then
+    CMAKE_CONFIG_PRESET="iOS Simulator ${BUILD_TYPE_CAP} Config"
+    CMAKE_BUILD_PRESET="iOS Simulator ${BUILD_TYPE_CAP} Build"
+    CMAKE_BUILD_DIR="$PROJECT_ROOT/out/ios-simulator/$BUILD_TYPE_LOWER"
+    VCPKG_TARGET_TRIPLET="arm64-ios-simulator"
+else
+    CMAKE_CONFIG_PRESET="iOS ${BUILD_TYPE_CAP} Config"
+    CMAKE_BUILD_PRESET="iOS ${BUILD_TYPE_CAP} Build"
+    CMAKE_BUILD_DIR="$PROJECT_ROOT/out/ios/$BUILD_TYPE_LOWER"
+    VCPKG_TARGET_TRIPLET="arm64-ios"
+fi
 
 if [[ -d "$PROJECT_ROOT/.devtools/flutter" ]]; then
     FLUTTER_SDK="$PROJECT_ROOT/.devtools/flutter"
@@ -127,6 +148,7 @@ if [[ ! -d "$VCPKG_ROOT" ]]; then
 fi
 
 log_info "Build type:    $BUILD_TYPE_CAP"
+log_info "SDK target:    $SDK_TARGET"
 log_info "Project root:  $PROJECT_ROOT"
 log_info "CMake preset:  $CMAKE_BUILD_PRESET"
 log_info "Flutter SDK:   $FLUTTER_SDK"
@@ -177,6 +199,12 @@ while IFS= read -r -d '' lib; do
     PROJECT_LIBS+=("$lib")
 done < <(find "$CMAKE_BUILD_DIR" -name "*.a" -not -path "*/vcpkg_installed/*" -not -path "*/cpp/plugins/*" -print0)
 
+CUBISM_FRAMEWORK_LIB="$CMAKE_BUILD_DIR/cpp/plugins/libCubismFramework.a"
+CUBISM_CORE_LIB="$PROJECT_ROOT/cpp/plugins/cubism/Core/lib/ios/Release-iphoneos/libLive2DCubismCore.a"
+if [[ -f "$CUBISM_FRAMEWORK_LIB" && -f "$CUBISM_CORE_LIB" ]]; then
+    PROJECT_LIBS+=("$CUBISM_FRAMEWORK_LIB")
+fi
+
 # Merge project libs into libengine_project.a
 # For psdparse: only extract its unique .o files (not already in libengine_api.a)
 MERGE_TMPDIR=$(mktemp -d)
@@ -222,7 +250,7 @@ log_info "Project library -> $PLUGIN_LIBS_DIR/libengine_project.a"
 #   libharfbuzz-subset.a (overlaps heavily with libharfbuzz.a)
 VCPKG_EXCLUDE_LIBS="libpng.a|libjpeg.a|libwebpdecoder.a|libharfbuzz-subset.a"
 
-VCPKG_LIB_DIR="$CMAKE_BUILD_DIR/vcpkg_installed/arm64-ios/lib"
+VCPKG_LIB_DIR="$CMAKE_BUILD_DIR/vcpkg_installed/$VCPKG_TARGET_TRIPLET/lib"
 VCPKG_LIBS=()
 if [[ -d "$VCPKG_LIB_DIR" ]]; then
     while IFS= read -r -d '' lib; do
@@ -255,7 +283,13 @@ log_info "Running flutter pub get..."
 FLUTTER_BUILD_MODE="$BUILD_TYPE_LOWER"
 log_info "Building Flutter iOS app ($FLUTTER_BUILD_MODE)..."
 
-if [[ "$FLUTTER_BUILD_MODE" == "release" ]]; then
+if [[ "$SDK_TARGET" == "simulator" ]]; then
+    if [[ "$FLUTTER_BUILD_MODE" == "release" ]]; then
+        (cd "$FLUTTER_APP_DIR" && "$FLUTTER_BIN" build ios --simulator --release --no-codesign)
+    else
+        (cd "$FLUTTER_APP_DIR" && "$FLUTTER_BIN" build ios --simulator --debug --no-codesign)
+    fi
+elif [[ "$FLUTTER_BUILD_MODE" == "release" ]]; then
     (cd "$FLUTTER_APP_DIR" && "$FLUTTER_BIN" build ios --release --no-codesign)
 else
     (cd "$FLUTTER_APP_DIR" && "$FLUTTER_BIN" build ios --debug --no-codesign)

@@ -66,7 +66,9 @@ void krkr_GetSurfaceDimensions(uint32_t *, uint32_t *);
 int TVPDrawSceneOnce(int interval);
 
 extern "C" void TVPRegisterKrkrGLESPluginAnchor();
+#if defined(KRKR2_ENABLE_LIVE2D)
 extern "C" void TVPRegisterKrkrLive2DPluginAnchor();
+#endif
 
 struct engine_handle_s {
     std::recursive_mutex mutex;
@@ -266,7 +268,9 @@ namespace {
 
     void EnsureInternalPluginAnchorsLinked() {
         TVPRegisterKrkrGLESPluginAnchor();
+#if defined(KRKR2_ENABLE_LIVE2D)
         TVPRegisterKrkrLive2DPluginAnchor();
+#endif
     }
 
     void EnsureRuntimeLoggersInitialized() {
